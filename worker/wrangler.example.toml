@@ -1,0 +1,42 @@
+# Cloudflare Worker that sends notifications.
+# Template: `npm run setup:push` copies this to wrangler.toml and fills in the values.
+name = "family-basket-push"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+# Check for due reminders every minute (free plan allows this).
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+PROJECT_ID = ""
+ALLOWED_ORIGINS = ""
+VAPID_PUBLIC_KEY = ""
+VAPID_SUBJECT = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "family-basket"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Free Workers AI allowance, used to translate item names.
+[ai]
+binding = "AI"
+
+# Local testing only (`npm run worker:dev`): same setup minus the AI,
+# which needs a Cloudflare login. Translations are faked locally.
+[env.dev]
+name = "family-basket-push-dev"
+
+[env.dev.vars]
+PROJECT_ID = "demo-family-basket"
+ALLOWED_ORIGINS = "http://localhost:5173"
+VAPID_PUBLIC_KEY = ""
+VAPID_SUBJECT = "mailto:admin@example.com"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "family-basket"
+database_id = "00000000-0000-0000-0000-000000000000"

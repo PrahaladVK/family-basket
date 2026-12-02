@@ -1,0 +1,82 @@
+rules_version = '2';
+
+// Only people who joined a family (with its invite code) can see or change
+// that family's lists, items and reminders.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function famPath(fid) { return /databases/$(database)/documents/families/$(fid); }
+    function memberPath(fid, uid) { return /databases/$(database)/documents/families/$(fid)/members/$(uid); }
+    function isMember(fid) { return signedIn() && exists(memberPath(fid, request.auth.uid)); }
+    function isOwner(fid) { return signedIn() && get(famPath(fid)).data.ownerId == request.auth.uid; }
+    function str(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function optStr(data, key, max) { return !(key in data) || (data[key] is string && data[key].size() <= max); }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /families/{fid} {
+      allow read: if isMember(fid);
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && str(request.resource.data.name, 60)
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 10;
+      allow update: if isOwner(fid)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && str(request.resource.data.name, 60)
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 10;
+      allow delete: if false;
+
+      match /members/{uid} {
+        // Anyone may check their own membership; members may see each other.
+        allow get: if signedIn() && (request.auth.uid == uid || isMember(fid));
+        allow list: if isMember(fid);
+        // Joining needs the family's current invite code. Only the family's
+        // creator can hold the "owner" role.
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.code == getAfter(famPath(fid)).data.inviteCode
+          && str(request.resource.data.name, 60)
+          && (request.resource.data.role == 'member'
+              || (request.resource.data.role == 'owner' && getAfter(famPath(fid)).data.ownerId == uid));
+        // Members can edit their own name and notification settings only.
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.code == resource.data.code
+          && str(request.resource.data.name, 60);
+        // Members can leave; the owner can remove others.
+        allow delete: if signedIn() && (
+          (request.auth.uid == uid && resource.data.role != 'owner')
+          || (uid != request.auth.uid && isOwner(fid)));
+      }
+
+      match /lists/{lid} {
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid) && str(request.resource.data.name, 40);
+        allow delete: if isMember(fid);
+      }
+
+      match /items/{iid} {
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid)
+          && str(request.resource.data.name, 120)
+          && request.resource.data.listId is string
+          && request.resource.data.done is bool
+          && optStr(request.resource.data, 'qty', 40)
+          && optStr(request.resource.data, 'note', 300);
+        allow delete: if isMember(fid);
+      }
+
+      match /reminders/{rid} {
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid)
+          && str(request.resource.data.text, 200)
+          && request.resource.data.at is number
+          && request.resource.data.repeat in ['none', 'daily', 'weekly'];
+        allow delete: if isMember(fid);
+      }
+    }
+  }
+}

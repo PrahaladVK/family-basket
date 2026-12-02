@@ -1,0 +1,35 @@
+{
+  "name": "family-basket",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:emu": "vite --mode emulator",
+    "emulators": "node scripts/emu.mjs emulators:start --only auth,firestore --project demo-family-basket",
+    "worker:dev": "cd worker && npx wrangler d1 execute family-basket --local --env dev --file schema.sql && npx wrangler dev --env dev --port 8787 --test-scheduled",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tests/webpush.test.mjs && node tests/i18n.test.mjs && node tests/categories.test.mjs && npm run test:rules",
+    "test:rules": "node scripts/emu.mjs emulators:exec --only firestore --project demo-family-basket \"node tests/rules.test.mjs\"",
+    "setup:push": "node scripts/setup-push.mjs",
+    "deploy": "vite build && firebase deploy --only hosting,firestore",
+    "deploy:push": "cd worker && npx wrangler deploy --env=\"\""
+  },
+  "dependencies": {
+    "firebase": "^13.1.0",
+    "lucide-static": "^1.66.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase-tools": "^15.34.2",
+    "http_ece": "^1.2.1",
+    "vite": "^8.3.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1",
+    "wrangler": "^4.156.0"
+  }
+}

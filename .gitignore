@@ -1,0 +1,19 @@
+node_modules
+dist
+dev-dist
+.env.*.local
+.env.local
+.firebase
+*-debug.log
+.wrangler
+worker/.dev.vars
+.jsock
+firestore-debug.log
+ui-debug.log
+worker/.vapid.local.json
+
+# Project-specific settings and IDs: kept on this computer only
+.env
+.env.*
+.firebaserc
+worker/wrangler.toml
